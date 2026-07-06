@@ -2,786 +2,876 @@
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
-    <title>Canvas Action RPG</title>
+    <title>PRO BILLIARDS 3D — Perfect Physics</title>
     <style>
-        body { margin: 0; padding: 20px; display: flex; flex-direction: column; align-items: center; background: #111; color: #fff; font-family: sans-serif; user-select: none;}
-        canvas { background: #222; box-shadow: 0 0 15px rgba(0,0,0,0.8); cursor: crosshair; }
-        #ui-container { position: relative; width: 800px; height: 600px; }
-        canvas { position: absolute; top: 0; left: 0; }
-        
-        /* HTML UI Overlay */
-        .overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(0,0,0,0.8); z-index: 10; text-align: center;}
+        @import url('https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap');
+        body { margin: 0; overflow: hidden; background: #000; font-family: 'Oswald', sans-serif; user-select: none; }
+
+        #ui { position: absolute; inset: 0; pointer-events: none; z-index: 10; }
+
+        #top-hud { position: absolute; top: 20px; left: 0; width: 100%; display: flex; justify-content: space-between; padding: 0 20px; box-sizing: border-box; }
+        .hud-box { background: rgba(0,0,0,0.85); padding: 14px 28px; border-radius: 10px; border: 2px solid #ffeb3b; text-align: center; }
+        .hud-title { font-size: 12px; color: #ffeb3b; letter-spacing: 2px; margin-bottom: 4px; }
+        .hud-value { font-size: 34px; font-weight: 700; color: #fff; }
+        #btn-cam { pointer-events: auto; padding: 12px 24px; font: 700 18px 'Oswald', sans-serif;
+            background: linear-gradient(135deg,#1e88e5,#1565c0); color: #fff; border: 2px solid #90caf9;
+            border-radius: 8px; cursor: pointer; transition: .2s; }
+        #btn-cam:hover { transform: translateY(-2px); }
+
+        #power-wrap { position: absolute; right: 38px; top: 50%; transform: translateY(-50%);
+            width: 28px; height: 290px; background: rgba(0,0,0,.7); border: 3px solid #fff;
+            border-radius: 14px; overflow: hidden; opacity: 0; transition: .2s; }
+        #power-fill { position: absolute; bottom: 0; left: 0; width: 100%; height: 0%;
+            background: linear-gradient(to top, #00e676, #ffeb3b, #ff1744); }
+
+        #spin-ui { position: absolute; left: 38px; bottom: 38px; width: 130px; height: 130px;
+            background: radial-gradient(circle, #fff 55%, #ccc 100%); border-radius: 50%;
+            border: 4px solid #333; box-shadow: 0 8px 22px rgba(0,0,0,.8), inset 0 0 18px rgba(0,0,0,.25);
+            pointer-events: auto; cursor: crosshair; }
+        #spin-ui::before { content:''; position:absolute; top:50%; left:0; width:100%; height:1px; background:rgba(0,0,0,.18); }
+        #spin-ui::after  { content:''; position:absolute; top:0; left:50%; width:1px; height:100%; background:rgba(0,0,0,.18); }
+        #spin-dot { position: absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+            width: 13px; height: 13px; background: #ff1744; border-radius: 50%;
+            border: 2px solid #fff; pointer-events: none; box-shadow: 0 0 7px rgba(255,23,68,.9); }
+        #spin-label { position:absolute; top:-28px; width:100%; text-align:center;
+            color:#fff; font-size:12px; text-shadow:1px 1px #000; font-weight:700; letter-spacing:1px; }
+
+        #hint { position: absolute; bottom: 28px; left: 50%; transform: translateX(-50%);
+            background: rgba(0,0,0,.85); padding: 12px 28px; border-radius: 28px;
+            font-size: 15px; color: #fff; border: 1px solid #555; }
+
+        #msg { position: absolute; top: 32%; left: 50%; transform: translate(-50%,-50%);
+            font-size: 58px; font-weight: 700; color: #fff; text-shadow: 0 0 16px #000, 2px 2px 0 #000;
+            opacity: 0; transition: opacity .25s; text-align: center; pointer-events: none; }
+
+        .screen { position: absolute; inset: 0;
+            background: radial-gradient(circle, #1b5e20 0%, #000 100%);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            z-index: 50; pointer-events: auto; color: #fff; }
+        .screen h1 { font-size: 76px; margin-bottom: 16px; letter-spacing: 4px; }
+        .screen p  { font-size: 22px; color: #ffeb3b; letter-spacing: 2px; margin-bottom: 48px; }
+        .btn { padding: 18px 56px; font: 700 26px 'Oswald', sans-serif;
+            background: #fff; color: #1b5e20; border: none; border-radius: 40px;
+            cursor: pointer; transition: .2s; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+        .btn:hover { background: #ffeb3b; color: #000; transform: translateY(-4px); }
         .hidden { display: none !important; }
-        
-        h1 { font-size: 48px; color: gold; text-shadow: 2px 2px 4px #000; margin-bottom: 20px;}
-        .btn { padding: 15px 30px; font-size: 24px; background: #4CAF50; color: white; border: none; border-radius: 5px; cursor: pointer; transition: 0.2s; margin-top: 20px; }
-        .btn:hover { background: #45a049; transform: scale(1.05); }
-        
-        #ranking-board { margin-top: 30px; background: rgba(255,255,255,0.1); padding: 15px; border-radius: 10px; width: 300px; text-align: left; }
-        #ranking-board h2 { margin-top: 0; text-align: center; color: #00BCD4; }
-        
-        #buff-container { display: flex; gap: 20px; margin-top: 20px; }
-        .buff-card { background: #333; border: 2px solid #555; border-radius: 8px; padding: 20px; width: 180px; cursor: pointer; transition: 0.2s; }
-        .buff-card:hover { border-color: gold; transform: translateY(-5px); box-shadow: 0 5px 15px rgba(255,215,0,0.3); }
-        .buff-card.selected { border-color: #00BCD4; transform: translateY(-10px); box-shadow: 0 10px 20px rgba(0, 188, 212, 0.5); }
-        .buff-card h3 { color: gold; margin-top: 0; font-size: 18px; }
-        .buff-card p { font-size: 14px; color: #ccc; }
-
-        /* HUD */
-        #hud { position: absolute; top: 0; left: 0; width: 100%; padding: 10px; box-sizing: border-box; display: flex; justify-content: space-between; font-weight: bold; text-shadow: 1px 1px 2px #000; z-index: 5; pointer-events: none;}
-        #skills-hud { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; z-index: 5; }
-        .skill-slot { width: 50px; height: 50px; background: rgba(0,0,0,0.5); border: 2px solid #555; border-radius: 5px; display: flex; align-items: center; justify-content: center; font-size: 10px; color: #aaa; text-align: center; position: relative; }
-        .skill-slot.active { border-color: gold; color: white; transform: scale(1.1); font-weight: bold; background: rgba(50,50,0,0.8); }
-        .skill-cooldown { position: absolute; bottom: 0; left: 0; height: 5px; background: red; width: 100%; }
-
-        /* Controls Help */
-        #controls-help { margin-top: 10px; font-size: 14px; color: #888; text-align: center;}
     </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
 <body>
-    <div id="ui-container">
-        <canvas id="gameCanvas" width="800" height="600"></canvas>
-        
-        <div id="hud" class="hidden">
-            <div id="player-stats">Lv: 1 | HP: 100/100 | XP: 0/10</div>
-            <div id="wave-info">スライム世代: 1</div>
-        </div>
 
-        <div id="skills-hud" class="hidden"></div>
-
-        <!-- Start Screen -->
-        <div id="start-screen" class="overlay">
-            <h1>Canvas Action RPG</h1>
-            <button class="btn" onclick="startGame()">ゲームスタート</button>
-            <div id="ranking-board">
-                <h2>ランキング トップ5</h2>
-                <ol id="ranking-list"></ol>
-            </div>
-        </div>
-
-        <!-- Level Up Screen -->
-        <div id="levelup-screen" class="overlay hidden">
-            <h1>レベルアップ！</h1>
-            <p>永続バフを1つ選んでください（← →キーで選択、Enter/Lキーで決定。1,2,3キーも可）</p>
-            <div id="buff-container"></div>
-        </div>
-
-        <!-- Game Over Screen -->
-        <div id="gameover-screen" class="overlay hidden">
-            <h1>ゲームオーバー</h1>
-            <h2 id="final-score" style="color:white;"></h2>
-            <button class="btn" onclick="showStartScreen()">タイトルへ戻る</button>
-            <div id="gameover-ranking-board">
-                <h3 style="color: #00BCD4;">ランキング トップ5</h3>
-                <ol id="gameover-ranking-list"></ol>
-            </div>
-        </div>
+<div id="ui" class="hidden">
+    <div id="top-hud">
+        <div class="hud-box"><div class="hud-title">TARGET BALL</div><div class="hud-value" id="hud-target">1</div></div>
+        <button id="btn-cam" onclick="toggleCamera()">🎥 VIEW (C)</button>
     </div>
-    <div id="controls-help">
-        WASD: 移動 | L: 攻撃 | K: 回避(無敵) | O: スキル発動 | ← →: スキル切替
+    <div id="power-wrap"><div id="power-fill"></div></div>
+    <div id="spin-ui">
+        <div id="spin-dot"></div>
+        <div id="spin-label">STRIKE POINT</div>
     </div>
+    <div id="hint">【左ドラッグ】エイム ｜ 【スペース長押し】パワーチャージ → 離してショット ｜ 左下UIでスピン設定</div>
+    <div id="msg"></div>
+</div>
 
-    <script>
-        const canvas = document.getElementById("gameCanvas");
-        const ctx = canvas.getContext("2d");
-        
-        // UI Elements
-        const startScreen = document.getElementById("start-screen");
-        const playHud = document.getElementById("hud");
-        const skillsHud = document.getElementById("skills-hud");
-        const levelupScreen = document.getElementById("levelup-screen");
-        const gameoverScreen = document.getElementById("gameover-screen");
-        const uiStats = document.getElementById("player-stats");
-        const uiWave = document.getElementById("wave-info");
-        const buffContainer = document.getElementById("buff-container");
+<div id="start-screen" class="screen">
+    <h1>PRO BILLIARDS 3D</h1>
+    <p>Perfect Physics — 9 Ball</p>
+    <button class="btn" onclick="startGame()">START GAME</button>
+</div>
 
-        // Game State
-        const STATE_START = 0, STATE_PLAY = 1, STATE_LEVELUP = 2, STATE_GAMEOVER = 3;
-        let gameState = STATE_START;
+<div id="end-screen" class="screen hidden">
+    <h1 style="color:#ffeb3b;text-shadow:0 0 28px #ffeb3b;">GAME CLEAR!</h1>
+    <p>9番ボールを落としました！</p>
+    <button class="btn" style="background:#2196f3;color:#fff;" onclick="location.reload()">PLAY AGAIN</button>
+</div>
 
-        // Input
-        const keys = {};
-        window.addEventListener("keydown", e => { keys[e.code] = true; handleMenuInput(e.code); });
-        window.addEventListener("keyup", e => keys[e.code] = false);
+<script>
+'use strict';
+// ─────────────────────────────────────────────────────────────
+//  PHYSICS CONSTANTS
+//  All spatial units: cm.  All time units: seconds.
+//  Gravity G = 980 cm/s².
+//  Real billiard cloth friction:  μ_s ≈ 0.20,  μ_r ≈ 0.01–0.03
+//  We tune μ_r upward slightly so balls stop in ~2 table lengths.
+// ─────────────────────────────────────────────────────────────
+const G         = 980.0;   // cm/s²
+const MU_S      = 0.20;    // sliding friction (ball‑table)
+const MU_R      = 0.025;   // rolling friction
+const MU_SP     = 0.20;    // sidespin pivot friction (same surface)
+const E_CUSHION = 0.75;    // cushion restitution
+const F_CUSHION = 0.15;    // cushion tangential friction (sidespin ↔ velocity)
+const E_BALL    = 0.95;    // ball‑ball restitution
+const R         = 2.85;    // ball radius (cm)
+const MASS      = 0.17;    // ball mass (kg) — used for torque ratio only
+const I_BALL    = 0.4 * MASS * R * R; // moment of inertia (2/5 mR²)
+const MAX_SPD   = 300.0;   // hard velocity cap per ball (cm/s)
+const SUBSTEPS  = 8;       // physics substeps per frame
+const DT        = (1 / 60) / SUBSTEPS;
 
-        // Entities & Systems
-        let player, slimes = [], entities = [], effects = [];
-        let slimeGeneration = 1;
-        let frameCount = 0;
-        let timeSlowTimer = 0;
+const TW        = 127;     // table playing width (cm)
+const TL        = 254;     // table playing length (cm)
+const P_RADIUS  = 5.5;     // pocket mouth radius (cm)
+const P_DROP    = P_RADIUS; // pocket drop threshold: ball center within this → falls
 
-        // ---------------- RANKING SYSTEM ----------------
-        function getRankings() {
-            const data = localStorage.getItem("jsTestRanking");
-            return data ? JSON.parse(data) : [];
+// ─────────────────────────────────────────────────────────────
+//  THREE.JS SETUP
+// ─────────────────────────────────────────────────────────────
+const scene    = new THREE.Scene();
+scene.background = new THREE.Color(0x0a0a0a);
+
+const camera   = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 1200);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type    = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const aLight = new THREE.AmbientLight(0xffffff, 0.45);
+scene.add(aLight);
+const sLight = new THREE.SpotLight(0xffffff, 0.95);
+sLight.position.set(0, 190, 0);
+sLight.castShadow = true;
+sLight.shadow.mapSize.set(2048, 2048);
+sLight.penumbra   = 0.35;
+scene.add(sLight);
+
+// ─────────────────────────────────────────────────────────────
+//  GAME STATE
+// ─────────────────────────────────────────────────────────────
+let playing     = false;
+let charging    = false;
+let cuepower    = 0;
+let aimAngle    = 0;
+let cameraMode  = 'fps';
+let target      = 1;
+let moving      = false;
+let firstHit    = null;
+let strikeTimer = 0;
+let striking    = false;
+
+let spinX = 0, spinY = 0;
+let dragX = 0, dragY = 0, dragging = false;
+
+const ui         = document.getElementById('ui');
+const hudTarget  = document.getElementById('hud-target');
+const powerWrap  = document.getElementById('power-wrap');
+const powerFill  = document.getElementById('power-fill');
+const msgEl      = document.getElementById('msg');
+const spinUIEl   = document.getElementById('spin-ui');
+const spinDotEl  = document.getElementById('spin-dot');
+
+// ─────────────────────────────────────────────────────────────
+//  BALL DATA  (pos in 3D, vel/omega in 3D)
+// ─────────────────────────────────────────────────────────────
+const balls = [];
+let cueBall  = null;
+let cueMesh  = null;
+const pockets = [];
+let cushionSegs = [];
+
+// Aim guide objects
+let ghostMesh, lineCue, lineTarget, lineDeflect;
+
+const BALL_COLORS = [
+    '#ffffff','#ffeb3b','#2196f3','#f44336','#9c27b0',
+    '#ff9800','#4caf50','#795548','#212121','#ffeb3b'
+];
+
+function makeBallTex(num, hex) {
+    const c = document.createElement('canvas'); c.width = c.height = 512;
+    const x = c.getContext('2d');
+    x.fillStyle = num === 0 ? '#fff' : hex; x.fillRect(0,0,512,512);
+    if (num > 0) {
+        x.fillStyle = '#fff'; x.beginPath(); x.arc(256,256,118,0,Math.PI*2); x.fill();
+        x.fillStyle = '#000'; x.font = 'bold 148px Arial';
+        x.textAlign = 'center'; x.textBaseline = 'middle';
+        x.fillText(num, 256, 256 + 10);
+        if (num >= 9) { x.fillStyle = hex; x.fillRect(0,0,512,95); x.fillRect(0,417,512,95); }
+    }
+    return new THREE.CanvasTexture(c);
+}
+
+function buildTable() {
+    // Green felt
+    const bed = new THREE.Mesh(
+        new THREE.PlaneGeometry(TW, TL),
+        new THREE.MeshPhongMaterial({ color: 0x0d5c34, shininess: 8 })
+    );
+    bed.rotation.x = -Math.PI/2; bed.receiveShadow = true;
+    scene.add(bed);
+
+    const t = 7;
+    const wood  = new THREE.MeshPhongMaterial({ color: 0x27150a, shininess: 25 });
+    const felt2 = new THREE.MeshPhongMaterial({ color: 0x0b4d2b, shininess: 8  });
+    const gap   = 9; // pocket gap on each rail end
+    const hw = TW/2, hl = TL/2;
+
+    function addRail(w, d, h, px, pz) {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), wood);
+        m.position.set(px, h/2, pz); m.castShadow = m.receiveShadow = true; scene.add(m);
+        const c = new THREE.Mesh(new THREE.BoxGeometry(w-1,h-1,d-1), felt2);
+        c.position.copy(m.position); scene.add(c);
+    }
+
+    // 6 rails (pockets cut out)
+    addRail(TW - gap*2, t, 5, 0, -hl - t/2);
+    addRail(TW - gap*2, t, 5, 0,  hl + t/2);
+    addRail(t, hl - gap*1.5, 5, -hw - t/2, -(hl/2 + gap/4));
+    addRail(t, hl - gap*1.5, 5, -hw - t/2,  (hl/2 + gap/4));
+    addRail(t, hl - gap*1.5, 5,  hw + t/2, -(hl/2 + gap/4));
+    addRail(t, hl - gap*1.5, 5,  hw + t/2,  (hl/2 + gap/4));
+
+    // Pockets (visual + logical)
+    pockets.length = 0;
+    const pPos = [[-hw,-hl],[hw,-hl],[-hw,0],[hw,0],[-hw,hl],[hw,hl]];
+    pPos.forEach(p => {
+        pockets.push(p);
+        const pm = new THREE.Mesh(
+            new THREE.CylinderGeometry(P_RADIUS, P_RADIUS, 1.5, 32),
+            new THREE.MeshBasicMaterial({ color: 0x000000 })
+        );
+        pm.rotation.x = -Math.PI/2;
+        pm.position.set(p[0], 0.05, p[1]);
+        scene.add(pm);
+    });
+
+    // Cushion segments (XZ physics)
+    // Each segment is a line the ball's CENTER cannot cross closer than R.
+    // Segment endpoints define the cushion playing face.
+    cushionSegs = [
+        { ax: -hw+gap, az: -hl, bx:  hw-gap, bz: -hl },   // top
+        { ax: -hw+gap, az:  hl, bx:  hw-gap, bz:  hl },   // bottom
+        { ax: -hw, az: -hl+gap, bx: -hw, bz: -gap/2 },    // left-top
+        { ax: -hw, az:  gap/2,  bx: -hw, bz:  hl-gap },   // left-bottom
+        { ax:  hw, az: -hl+gap, bx:  hw, bz: -gap/2 },    // right-top
+        { ax:  hw, az:  gap/2,  bx:  hw, bz:  hl-gap },   // right-bottom
+    ];
+}
+
+// Closest point on segment [A,B] to point P in XZ
+function closestOnSeg(px, pz, ax, az, bx, bz) {
+    const dx = bx-ax, dz = bz-az;
+    const len2 = dx*dx + dz*dz;
+    if (len2 < 1e-9) return { qx: ax, qz: az };
+    const t = Math.max(0, Math.min(1, ((px-ax)*dx + (pz-az)*dz) / len2));
+    return { qx: ax+dx*t, qz: az+dz*t };
+}
+
+function spawnBall(num, x, z) {
+    const geo = new THREE.SphereGeometry(R, 32, 32);
+    const mat = new THREE.MeshPhongMaterial({ map: makeBallTex(num, BALL_COLORS[num]), shininess: 110 });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.castShadow = mesh.receiveShadow = true;
+    scene.add(mesh);
+
+    const b = {
+        mesh,
+        num,
+        active: true,
+        falling: false,
+        // XZ physics state
+        vx: 0, vz: 0,     // linear velocity (cm/s)
+        ox: 0, oy: 0, oz: 0,  // angular velocity (rad/s): ox=spin around X, oy=sidespin, oz=spin around Z
+        px: x, py: R, pz: z   // position
+    };
+    balls.push(b);
+    if (num === 0) cueBall = b;
+}
+
+function rack9Ball() {
+    balls.forEach(b => scene.remove(b.mesh));
+    balls.length = 0;
+
+    spawnBall(0, 0, TL/4);  // cue ball
+
+    const layout = [[1],[2,3],[4,9,5],[6,7],[8]];
+    const startZ = -TL/4;
+    const rowDZ  = R * Math.sqrt(3) * 1.005;  // tiny gap to avoid initial explosion
+    const colDX  = R * 2.005;
+
+    let z = startZ;
+    for (const row of layout) {
+        let x = -(row.length - 1) * R;
+        for (const num of row) {
+            spawnBall(num, x, z);
+            x += colDX;
         }
-        function saveRanking(gen, xp) {
-            let ranks = getRankings();
-            ranks.push({ gen, xp, date: new Date().toLocaleDateString() });
-            ranks.sort((a, b) => (b.gen !== a.gen) ? b.gen - a.gen : b.xp - a.xp);
-            ranks = ranks.slice(0, 5); // Keep top 5
-            localStorage.setItem("jsTestRanking", JSON.stringify(ranks));
-            return ranks;
-        }
-        function renderRankings(listId) {
-            const list = document.getElementById(listId);
-            list.innerHTML = "";
-            const ranks = getRankings();
-            if(ranks.length === 0) list.innerHTML = "<li>データがありません</li>";
-            ranks.forEach(r => {
-                const li = document.createElement("li");
-                li.innerText = `第${r.gen}世代 (XP: ${r.xp}) - ${r.date}`;
-                list.appendChild(li);
-            });
-        }
+        z -= rowDZ;
+    }
+}
 
-        // ---------------- SKILLS SYSTEM ----------------
-        const SKILLS = [
-            { id: 0, name: "ファイア\nボール", maxCd: 60, desc: "火の玉を撃つ", action: (p) => {
-                entities.push(new Projectile(p.x+p.width/2, p.y+p.height/2, p.facing.x, p.facing.y, 8, p.attackPower*1.5, "#ff4500"));
-            }},
-            { id: 1, name: "回転斬り", maxCd: 120, desc: "周囲を薙ぎ払う", action: (p) => {
-                effects.push(new SpinEffect(p.x+p.width/2, p.y+p.height/2, 100));
-                slimes.forEach(s => {
-                    if (Math.hypot(s.x+s.width/2 - (p.x+p.width/2), s.y+s.height/2 - (p.y+p.height/2)) < 100) {
-                        s.takeDamage(p.calcDamage() * 2, true);
-                    }
-                });
-            }},
-            { id: 2, name: "ヒール", maxCd: 300, desc: "HPを30%回復", action: (p) => {
-                const amount = Math.floor(p.maxHp * 0.3);
-                p.hp = Math.min(p.maxHp, p.hp + amount);
-                effects.push(new DamageText(p.x, p.y - 20, `+${amount}`, "lightgreen", 40));
-            }},
-            { id: 3, name: "シールド", maxCd: 400, desc: "3秒間無敵", action: (p) => {
-                p.shieldTimer = 180;
-                effects.push(new DamageText(p.x, p.y - 20, "シールド展開！", "#00bcd4", 30));
-            }},
-            { id: 4, name: "レーザー", maxCd: 180, desc: "敵を貫く", action: (p) => {
-                entities.push(new Laser(p.x+p.width/2, p.y+p.height/2, p.facing.x, p.facing.y, p.attackPower*2.5));
-            }},
-            { id: 5, name: "タイム\nスロウ", maxCd: 600, desc: "敵の速度低下", action: (p) => {
-                timeSlowTimer = 300;
-                effects.push(new DamageText(p.x, p.y - 20, "タイムスロウ！", "#e91e63", 30));
-            }}
-        ];
+function makeCue() {
+    cueMesh = new THREE.Group();
+    // shaft (pale maple)
+    const shaft = new THREE.Mesh(
+        (() => { const g = new THREE.CylinderGeometry(0.22, 0.62, 78, 16); g.translate(0,39,0); return g; })(),
+        new THREE.MeshPhongMaterial({ color: 0xeeddb3, shininess: 18 })
+    );
+    // handle (black wrapped)
+    const handle = new THREE.Mesh(
+        (() => { const g = new THREE.CylinderGeometry(0.62, 0.88, 52, 16); g.translate(0,104,0); return g; })(),
+        new THREE.MeshPhongMaterial({ color: 0x111111, shininess: 4 })
+    );
+    // tip (blue chalk)
+    const tip = new THREE.Mesh(
+        (() => { const g = new THREE.CylinderGeometry(0.22, 0.22, 1.2, 16); g.translate(0,-0.6,0); return g; })(),
+        new THREE.MeshPhongMaterial({ color: 0x3b9eff, shininess: 2 })
+    );
+    shaft.castShadow = handle.castShadow = tip.castShadow = true;
+    cueMesh.add(shaft, handle, tip);
+    scene.add(cueMesh);
+}
 
-        class Laser {
-            constructor(x, y, dx, dy, power) {
-                this.x = x; this.y = y; this.dx = dx; this.dy = dy;
-                this.power = power;
-                this.life = 15;
-                this.hitSlimes = new Set();
-            }
-            update() {
-                this.life--;
-                const p1 = {x: this.x, y: this.y};
-                const p2 = {x: this.x + this.dx * 1000, y: this.y + this.dy * 1000};
-                
-                slimes.forEach(s => {
-                    if(this.hitSlimes.has(s.id)) return;
-                    const cx = s.x + s.width/2; const cy = s.y + s.height/2;
-                    // Simple distance to line
-                    const num = Math.abs((p2.y - p1.y)*cx - (p2.x - p1.x)*cy + p2.x*p1.y - p2.y*p1.x);
-                    const den = Math.hypot(p2.y - p1.y, p2.x - p1.x);
-                    if (num/den < s.width) {
-                        s.takeDamage(this.power, true);
-                        this.hitSlimes.add(s.id);
-                    }
-                });
-            }
-            draw(ctx) {
-                ctx.beginPath();
-                ctx.moveTo(this.x, this.y);
-                ctx.lineTo(this.x + this.dx * 1000, this.y + this.dy * 1000);
-                ctx.strokeStyle = `rgba(0, 255, 255, ${this.life/15})`;
-                ctx.lineWidth = 20;
-                ctx.stroke();
-            }
-        }
+function makeGuideLines() {
+    ghostMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(R, 16, 16),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.22, wireframe: true })
+    );
+    scene.add(ghostMesh);
 
-        class Projectile {
-            constructor(x, y, dx, dy, speed, power, color) {
-                this.x = x; this.y = y; this.dx = dx; this.dy = dy;
-                this.speed = speed; this.power = power; this.color = color;
-                this.life = 100;
-            }
-            update() {
-                this.x += this.dx * this.speed;
-                this.y += this.dy * this.speed;
-                this.life--;
-                
-                slimes.forEach(s => {
-                    if (this.life > 0 && Math.hypot(s.x+s.width/2 - this.x, s.y+s.height/2 - this.y) < s.width) {
-                        s.takeDamage(this.power, true);
-                        this.life = 0; // Destroy
-                    }
-                });
-            }
-            draw(ctx) {
-                ctx.fillStyle = this.color;
-                ctx.beginPath();
-                ctx.arc(this.x, this.y, 10, 0, Math.PI*2);
-                ctx.fill();
-            }
-        }
+    function mkLine(color) {
+        const l = new THREE.Line(
+            new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]),
+            new THREE.LineBasicMaterial({ color })
+        );
+        scene.add(l); return l;
+    }
+    lineCue     = mkLine(0xffffff);
+    lineTarget  = mkLine(0xffeb3b);
+    lineDeflect = mkLine(0x2196f3);
+}
 
-        class SpinEffect {
-            constructor(x, y, radius) {
-                this.x = x; this.y = y; this.radius = radius;
-                this.life = 20;
-            }
-            update() { this.life--; }
-            draw(ctx) {
-                ctx.beginPath();
-                ctx.arc(this.x, this.y, this.radius, 0, Math.PI*2);
-                ctx.strokeStyle = `rgba(255, 215, 0, ${this.life/20})`;
-                ctx.lineWidth = 5;
-                ctx.stroke();
-            }
-        }
+// ─────────────────────────────────────────────────────────────
+//  PERFECT PHYSICS SOLVER
+//  Reference: Marlow (1994), Mathavan (2010), Coriolis (1835)
+// ─────────────────────────────────────────────────────────────
 
-        // ---------------- ENTITIES ----------------
-        class DamageText {
-            constructor(x, y, text, color, fontSize = 20, isCrit = false) {
-                this.x = x; this.y = y; this.text = text; this.color = color;
-                this.life = 45;
-                this.fontSize = isCrit ? fontSize * 1.5 : fontSize;
-                this.dx = (Math.random() - 0.5) * 2;
+function physicsTick() {
+    for (let s = 0; s < SUBSTEPS; s++) {
+
+        // ── 1. Ball motion ──
+        for (const b of balls) {
+            if (!b.active) continue;
+
+            if (b.falling) {
+                // Gravity pull into pocket
+                b.vy = (b.vy ?? 0) - G * DT;
+                b.px += b.vx * DT;
+                b.py += b.vy * DT;
+                b.pz += b.vz * DT;
+                continue;
             }
-            update() {
-                this.y -= 1; this.x += this.dx;
-                this.life--;
+
+            // Contact velocity at ball-cloth interface: v_c = v + ω × r_contact
+            // r_contact = (0, -R, 0)
+            // ω × r_contact = (oz*R, 0, -ox*R)
+            const vcx = b.vx + b.oz * R;
+            const vcz = b.vz - b.ox * R;
+            const vc2 = vcx*vcx + vcz*vcz;
+
+            const spd = Math.sqrt(b.vx*b.vx + b.vz*b.vz);
+
+            if (vc2 > 1.0) {
+                // ── Sliding state ──
+                const vc = Math.sqrt(vc2);
+                const ux = vcx / vc, uz = vcz / vc;  // unit friction direction
+
+                // Linear acceleration: a = -μ_s · g · û_c
+                const ax = -MU_S * G * ux;
+                const az = -MU_S * G * uz;
+
+                b.vx += ax * DT;
+                b.vz += az * DT;
+
+                // Angular acceleration from friction torque: τ = r_contact × F
+                // r_contact = (0,-R,0), F ∝ (ax, 0, az) per unit mass
+                // τ_x = (-R)·az  →  dox/dt = τ_x / I  = -5/(2R) · az
+                // τ_z =   R ·ax  →  doz/dt = τ_z / I  =  5/(2R) · ax
+                b.ox += (-5.0 / (2.0 * R)) * az * DT;
+                b.oz += ( 5.0 / (2.0 * R)) * ax * DT;
+
+            } else if (spd > 0.6) {
+                // ── Rolling state ──
+                const ax = -MU_R * G * b.vx / spd;
+                const az = -MU_R * G * b.vz / spd;
+                b.vx += ax * DT;
+                b.vz += az * DT;
+
+                // Enforce rolling constraint: vc = 0
+                b.ox = b.vz / R;   // ox = vz/R
+                b.oz = -b.vx / R;  // oz = -vx/R
+
+            } else {
+                // Stopped
+                b.vx = b.vz = 0;
+                b.ox = b.oz = 0;
             }
-            draw(ctx) {
-                ctx.globalAlpha = Math.max(0, this.life / 45);
-                ctx.fillStyle = this.color;
-                ctx.font = `bold ${this.fontSize}px sans-serif`;
-                if(this.color !== "red") {
-                    ctx.shadowColor = "black";
-                    ctx.shadowBlur = 4;
+
+            // ── Sidespin (oy) decay ──
+            // Pivot friction decelerates oy independently
+            if (Math.abs(b.oy) > 0.01) {
+                const spinDecel = (5.0 / (2.0 * R)) * MU_SP * G;
+                const delta = spinDecel * DT;
+                if (Math.abs(b.oy) <= delta) b.oy = 0;
+                else b.oy -= Math.sign(b.oy) * delta;
+
+                // Magnus-like curve from sidespin (small but real effect)
+                if (spd > 2) {
+                    b.vx +=  0.0012 * b.oy * b.vz * DT;
+                    b.vz += -0.0012 * b.oy * b.vx * DT;
                 }
-                ctx.fillText(this.text, this.x, this.y);
-                ctx.shadowBlur = 0;
-                ctx.globalAlpha = 1.0;
-            }
-        }
-
-        class Player {
-            constructor() {
-                this.width = 40; this.height = 40;
-                this.x = canvas.width / 2 - this.width / 2;
-                this.y = canvas.height / 2 - this.height / 2;
-                
-                // Stats
-                this.speed = 6;
-                this.level = 1;
-                this.maxHp = 100;
-                this.hp = this.maxHp;
-                this.xp = 0;
-                this.xpNext = 10;
-                this.attackPower = 20;
-                this.critRate = 0.05; // 5%
-                this.cdReduction = 1.0;
-                
-                this.facing = { x: 0, y: 1 };
-                this.attackCooldown = 0;
-                this.isAttacking = false;
-                this.attackFrames = 0;
-                this.invincibleFrames = 0;
-                
-                // Dodge
-                this.dodgeCooldown = 0;
-                this.isDodging = false;
-                this.dodgeFrames = 0;
-
-                // Skills
-                this.activeSkillIndex = 0;
-                this.skillCooldowns = [0,0,0,0,0,0];
-                this.shieldTimer = 0;
             }
 
-            calcDamage() {
-                let dmg = this.attackPower * (0.9 + Math.random() * 0.2);
-                let isCrit = Math.random() < this.critRate;
-                if(isCrit) dmg *= 2.0;
-                return { amount: Math.floor(dmg), isCrit };
+            // ── Velocity cap ──
+            const curSpd = Math.sqrt(b.vx*b.vx + b.vz*b.vz);
+            if (curSpd > MAX_SPD) {
+                const f = MAX_SPD / curSpd;
+                b.vx *= f; b.vz *= f;
             }
 
-            update() {
-                if(this.hp <= 0) return;
-
-                // Skill Cooldowns
-                for(let i=0; i<this.skillCooldowns.length; i++){
-                    if(this.skillCooldowns[i] > 0) {
-                        this.skillCooldowns[i]--;
-                        if(this.skillCooldowns[i] < 0) this.skillCooldowns[i] = 0;
-                    }
-                }
-                if(this.shieldTimer > 0) {
-                    this.shieldTimer--;
-                    if(this.shieldTimer % 10 === 0) {
-                        effects.push(new SpinEffect(this.x+this.width/2, this.y+this.height/2, 40));
-                    }
-                }
-
-                if(this.isDodging) {
-                    // ダッシュ移動
-                    this.x += this.facing.x * this.speed * 2.5;
-                    this.y += this.facing.y * this.speed * 2.5;
-                    this.dodgeFrames--;
-                    if(this.dodgeFrames <= 0) this.isDodging = false;
-                } else {
-                    // 通常移動 (WASD)
-                    let dx = 0; let dy = 0;
-                    if (keys["KeyW"]) dy -= 1;
-                    if (keys["KeyS"]) dy += 1;
-                    if (keys["KeyA"]) dx -= 1;
-                    if (keys["KeyD"]) dx += 1;
-
-                    if (dx !== 0 || dy !== 0) {
-                        const len = Math.hypot(dx, dy);
-                        this.x += (dx / len) * this.speed;
-                        this.y += (dy / len) * this.speed;
-                        this.facing.x = dx / len;
-                        this.facing.y = dy / len;
-                    }
-                }
-
-                // 画面外制限
-                this.x = Math.max(0, Math.min(canvas.width - this.width, this.x));
-                this.y = Math.max(0, Math.min(canvas.height - this.height, this.y));
-
-                // アクション関連
-                if (this.attackCooldown > 0) this.attackCooldown--;
-                if (this.dodgeCooldown > 0) {
-                    this.dodgeCooldown--;
-                    if(this.dodgeCooldown < 0) this.dodgeCooldown = 0;
-                }
-
-                // Lキー攻撃
-                if (keys["KeyL"] && this.attackCooldown <= 0 && !this.isDodging) {
-                    this.attack();
-                }
-                // Kキー回避
-                if (keys["KeyK"] && this.dodgeCooldown <= 0 && !this.isDodging) {
-                    this.isDodging = true;
-                    this.dodgeFrames = 15;
-                    this.dodgeCooldown = 90 * this.cdReduction;
-                    this.invincibleFrames = 20; // 回避中の無敵時間
-                }
-                // Oキースキル
-                if (keys["KeyO"] && this.skillCooldowns[this.activeSkillIndex] <= 0 && !this.isDodging) {
-                    SKILLS[this.activeSkillIndex].action(this);
-                    this.skillCooldowns[this.activeSkillIndex] = SKILLS[this.activeSkillIndex].maxCd * this.cdReduction;
-                }
-
-                if (this.isAttacking) {
-                    this.attackFrames--;
-                    if (this.attackFrames <= 0) this.isAttacking = false;
-                }
-                if (this.invincibleFrames > 0) this.invincibleFrames--;
-            }
-
-            attack() {
-                this.isAttacking = true;
-                this.attackFrames = 8; // 攻撃エフェクトを速く (15 -> 8)
-                this.attackCooldown = 20;
-
-                const range = 60;
-                const attackBox = {
-                    x: this.x + this.width / 2 + this.facing.x * range - 40,
-                    y: this.y + this.height / 2 + this.facing.y * range - 40,
-                    width: 80, height: 80
-                };
-
-                slimes.forEach(s => {
-                    if (s.hp > 0 &&
-                        attackBox.x < s.x + s.width && attackBox.x + attackBox.width > s.x &&
-                        attackBox.y < s.y + s.height && attackBox.y + attackBox.height > s.y) {
-                        
-                        let dmgInfo = this.calcDamage();
-                        s.takeDamage(dmgInfo.amount, dmgInfo.isCrit);
-                    }
-                });
-            }
-
-            takeDamage(amount) {
-                if (this.invincibleFrames > 0 || this.shieldTimer > 0) return;
-                this.hp -= amount;
-                effects.push(new DamageText(this.x + 10, this.y - 10, amount, "red"));
-                this.invincibleFrames = 30; 
-                if (this.hp <= 0) {
-                    this.hp = 0;
-                    endGame();
-                }
-                updateHUD();
-            }
-
-            gainXP(amount) {
-                this.xp += amount;
-                if (this.xp >= this.xpNext) {
-                    this.xp -= this.xpNext;
-                    this.levelUp();
-                }
-                updateHUD();
-            }
-
-            levelUp() {
-                this.level++;
-                this.xpNext = Math.floor(this.xpNext * 1.5);
-                effects.push(new DamageText(this.x - 10, this.y - 20, "レベルアップ！", "gold", 30));
-                
-                // Show Level Up Screen
-                gameState = STATE_LEVELUP;
-                generateBuffChoices();
-            }
-
-            draw(ctx) {
-                // 攻撃エフェクト（剣の軌跡）
-                if (this.isAttacking) {
-                    ctx.save();
-                    ctx.translate(this.x + this.width / 2, this.y + this.height / 2);
-                    const angle = Math.atan2(this.facing.y, this.facing.x);
-                    ctx.rotate(angle);
-                    ctx.beginPath();
-                    const progress = 1 - (this.attackFrames / 8);
-                    const startAngle = -Math.PI / 3;
-                    const endAngle = startAngle + (Math.PI * 2 / 3) * progress;
-                    ctx.arc(0, 0, 55, startAngle, endAngle);
-                    ctx.strokeStyle = "rgba(255, 255, 255, 0.9)";
-                    ctx.lineWidth = 14;
-                    ctx.lineCap = "round";
-                    ctx.stroke();
-                    ctx.restore();
-                }
-
-                // プレイヤーの描画（ダッシュ残像）
-                if(this.isDodging) {
-                    ctx.fillStyle = "rgba(76, 175, 80, 0.4)";
-                    ctx.fillRect(this.x - this.facing.x*20, this.y - this.facing.y*20, this.width, this.height);
-                }
-
-                if (this.invincibleFrames > 0 && Math.floor(this.invincibleFrames / 4) % 2 === 0) {
-                    // Blink
-                } else {
-                    ctx.fillStyle = this.shieldTimer > 0 ? "#00bcd4" : "#4CAF50";
-                    ctx.fillRect(this.x, this.y, this.width, this.height);
-                }
-
-                // HP Bar
-                ctx.fillStyle = "red";
-                ctx.fillRect(this.x, this.y - 15, this.width, 5);
-                ctx.fillStyle = "lightgreen";
-                ctx.fillRect(this.x, this.y - 15, this.width * (this.hp / this.maxHp), 5);
-            }
+            // ── Integrate position ──
+            b.px += b.vx * DT;
+            b.pz += b.vz * DT;
         }
 
-        let slimeIdCounter = 0;
-        class Slime {
-            constructor(generation) {
-                this.id = slimeIdCounter++;
-                this.width = 40; this.height = 40;
-                
-                // Spawn randomly outside
-                if(Math.random() < 0.5) {
-                    this.x = Math.random() < 0.5 ? -50 : canvas.width + 50;
-                    this.y = Math.random() * canvas.height;
-                } else {
-                    this.x = Math.random() * canvas.width;
-                    this.y = Math.random() < 0.5 ? -50 : canvas.height + 50;
-                }
-                
-                this.generation = generation;
-                this.baseSpeed = 2.0 + generation * 0.15;
-                this.maxHp = 30 + generation * 25;
-                this.hp = this.maxHp;
-                this.attackPower = 10 + generation * 5;
-                this.dodgeTimer = 0;
-            }
+        // ── 2. Cushion collisions (segment-based, XZ plane) ──
+        for (const b of balls) {
+            if (!b.active || b.falling) continue;
 
-            update(player) {
-                if (this.hp <= 0) return;
+            for (const seg of cushionSegs) {
+                const { qx, qz } = closestOnSeg(b.px, b.pz, seg.ax, seg.az, seg.bx, seg.bz);
+                const dx = b.px - qx, dz = b.pz - qz;
+                const d2 = dx*dx + dz*dz;
+                if (d2 >= R*R || d2 < 1e-9) continue;
 
-                let dx = player.x + player.width/2 - (this.x + this.width/2);
-                let dy = player.y + player.height/2 - (this.y + this.height/2);
-                let dist = Math.hypot(dx, dy);
-                
-                // Time Slow modifier
-                let currentSpeed = timeSlowTimer > 0 ? this.baseSpeed * 0.3 : this.baseSpeed;
+                const d  = Math.sqrt(d2);
+                const nx = dx/d, nz = dz/d;  // normal pointing away from cushion
 
-                let isDanger = false;
-                if (this.dodgeTimer > 0) {
-                    this.dodgeTimer--;
-                    isDanger = true;
-                } else if (player.isAttacking || player.attackCooldown < 10) {
-                    let pDirX = player.facing.x; let pDirY = player.facing.y;
-                    let toPlayerX = dx / dist; let toPlayerY = dy / dist;
-                    let dot = pDirX * (-toPlayerX) + pDirY * (-toPlayerY);
-                    
-                    let intelligence = Math.min(0.9, this.generation * 0.08); // Slightly slower learning
-                    if (dot > 0.5 && dist < 180 && Math.random() < intelligence) {
-                        isDanger = true;
-                        this.dodgeTimer = 20;
-                    }
-                }
+                // Separate ball from cushion surface
+                b.px = qx + nx * R;
+                b.pz = qz + nz * R;
 
-                if (isDanger) {
-                    let dodgeX = -player.facing.y; let dodgeY = player.facing.x;
-                    if (this.dodgeDir === undefined) this.dodgeDir = Math.random() < 0.5 ? 1 : -1;
-                    dodgeX *= this.dodgeDir; dodgeY *= this.dodgeDir;
-                    this.x += dodgeX * currentSpeed * 1.5;
-                    this.y += dodgeY * currentSpeed * 1.5;
-                } else {
-                    this.dodgeDir = undefined;
-                    if (dist > 0) {
-                        this.x += (dx / dist) * currentSpeed;
-                        this.y += (dy / dist) * currentSpeed;
-                    }
-                }
+                // Normal velocity component
+                const vn = b.vx*nx + b.vz*nz;
+                if (vn >= 0) continue; // moving away already
 
-                if (dist < (this.width + player.width) / 2 * 0.8) {
-                    player.takeDamage(this.attackPower);
-                }
-            }
+                // Tangent direction
+                const tx = -nz, tz = nx;
+                const vt = b.vx*tx + b.vz*tz;
 
-            takeDamage(amount, isCrit = false) {
-                this.hp -= amount;
-                effects.push(new DamageText(this.x + 10, this.y - 10, amount, isCrit ? "yellow" : "white", 20, isCrit));
-            }
+                // Sidespin contribution to tangential contact velocity
+                // Contact with cushion is at height h ≈ 0 (simplified) in XZ
+                // The sidespin oy adds: v_ct = vt + oy * R (horizontal English)
+                const vct = vt + b.oy * R;
 
-            draw(ctx) {
-                if (this.hp <= 0) return;
-                ctx.fillStyle = "#e91e63"; // ピンク系のスライム
-                ctx.beginPath();
-                ctx.arc(this.x + this.width/2, this.y + this.height/2, this.width/2, 0, Math.PI * 2);
-                ctx.fill();
+                // Normal impulse (reflection)
+                const Jn = -(1 + E_CUSHION) * vn;  // per unit mass
 
-                ctx.fillStyle = "red";
-                ctx.fillRect(this.x, this.y - 15, this.width, 5);
-                ctx.fillStyle = "lightgreen";
-                ctx.fillRect(this.x, this.y - 15, this.width * (this.hp / this.maxHp), 5);
+                // Tangential impulse (friction)
+                const maxJt = F_CUSHION * Math.abs(Jn);
+                const Jt_raw = -vct;
+                const Jt = Math.sign(Jt_raw) * Math.min(Math.abs(Jt_raw), maxJt);
+
+                b.vx += Jn*nx + Jt*tx;
+                b.vz += Jn*nz + Jt*tz;
+
+                // Spin change from cushion tangential impulse
+                // Contact r relative to center ≈ (0, -R·cushionAngle, 0), simplified:
+                b.oy += Jt / (0.4 * R);  // 0.4 = I/(m*R²) coefficient
             }
         }
 
-        // ---------------- BUFF SYSTEM ----------------
-        const BUFF_POOL = [
-            { name: "最大HPアップ", desc: "最大HP+30 & 少し回復", apply: p => { p.maxHp += 30; p.hp += 30; } },
-            { name: "攻撃力アップ", desc: "基本攻撃力が10上昇", apply: p => p.attackPower += 10 },
-            { name: "移動速度アップ", desc: "移動速度が1上昇", apply: p => p.speed += 1 },
-            { name: "会心率アップ", desc: "クリティカル率が10%上昇", apply: p => p.critRate += 0.1 },
-            { name: "クールダウン短縮", desc: "全スキルの再使用時間-10%", apply: p => p.cdReduction *= 0.9 },
-            { name: "完全回復", desc: "HPを100%回復する", apply: p => p.hp = p.maxHp }
-        ];
+        // ── 3. Ball–ball collisions (equal mass, 2D elastic + restitution) ──
+        for (let i = 0; i < balls.length; i++) {
+            for (let j = i+1; j < balls.length; j++) {
+                const a = balls[i], b = balls[j];
+                if (!a.active || a.falling || !b.active || b.falling) continue;
 
-        let currentBuffChoices = [];
-        let selectedBuffIndex = 1; // 0, 1, 2 のうち初期状態は真ん中
+                const dx = b.px - a.px, dz = b.pz - a.pz;
+                const d2 = dx*dx + dz*dz;
+                if (d2 > (2*R)*(2*R) || d2 < 1e-9) continue;
 
-        function generateBuffChoices() {
-            levelupScreen.classList.remove("hidden");
-            buffContainer.innerHTML = "";
-            currentBuffChoices = [];
-            selectedBuffIndex = 1; // 毎回中央を選択状態からスタート
-            
-            // Pick 3 random buffs
-            let pool = [...BUFF_POOL];
-            for(let i=0; i<3; i++){
-                let idx = Math.floor(Math.random() * pool.length);
-                currentBuffChoices.push(pool[idx]);
-                pool.splice(idx, 1);
-            }
+                const d  = Math.sqrt(d2);
+                const nx = dx/d, nz = dz/d;
 
-            currentBuffChoices.forEach((buff, i) => {
-                const card = document.createElement("div");
-                card.className = "buff-card" + (i === selectedBuffIndex ? " selected" : "");
-                card.id = "buff-card-" + i;
-                card.innerHTML = `<h3>[${i+1}] ${buff.name}</h3><p>${buff.desc}</p>`;
-                card.onclick = () => applyBuff(i);
-                buffContainer.appendChild(card);
-            });
-        }
+                // Separate overlapping balls
+                const pen = R*2 - d;
+                a.px -= nx * pen * 0.5;  a.pz -= nz * pen * 0.5;
+                b.px += nx * pen * 0.5;  b.pz += nz * pen * 0.5;
 
-        function updateBuffSelectionUI() {
-            for(let i=0; i<3; i++) {
-                const card = document.getElementById("buff-card-" + i);
-                if(card) {
-                    if(i === selectedBuffIndex) card.classList.add("selected");
-                    else card.classList.remove("selected");
-                }
+                // Relative normal velocity
+                const van = a.vx*nx + a.vz*nz;
+                const vbn = b.vx*nx + b.vz*nz;
+                if (van - vbn <= 0) continue; // separating
+
+                // Exchange normal components (equal mass, with restitution)
+                const J = (1 + E_BALL) * (van - vbn) * 0.5;
+                a.vx -= J*nx;  a.vz -= J*nz;
+                b.vx += J*nx;  b.vz += J*nz;
+
+                // Track first object hit by cue ball
+                if (a.num === 0 && firstHit === null) firstHit = b.num;
+                if (b.num === 0 && firstHit === null) firstHit = a.num;
             }
         }
 
-        function applyBuff(index) {
-            if(gameState !== STATE_LEVELUP) return;
-            currentBuffChoices[index].apply(player);
-            effects.push(new DamageText(player.x, player.y - 40, "パワーアップ！", "cyan", 24));
-            levelupScreen.classList.add("hidden");
-            updateHUD();
-            gameState = STATE_PLAY;
-        }
-
-        // ---------------- GAME LOGIC ----------------
-        let lastSkillSwitchTime = 0;
-        function handleMenuInput(code) {
-            if (gameState === STATE_LEVELUP) {
-                if(code === "Digit1" || code === "Numpad1") applyBuff(0);
-                if(code === "Digit2" || code === "Numpad2") applyBuff(1);
-                if(code === "Digit3" || code === "Numpad3") applyBuff(2);
-
-                if(code === "ArrowLeft") {
-                    selectedBuffIndex = (selectedBuffIndex - 1 + 3) % 3;
-                    updateBuffSelectionUI();
-                }
-                if(code === "ArrowRight") {
-                    selectedBuffIndex = (selectedBuffIndex + 1) % 3;
-                    updateBuffSelectionUI();
-                }
-                if(code === "Enter" || code === "Space" || code === "KeyL") {
-                    applyBuff(selectedBuffIndex);
-                }
-            } else if (gameState === STATE_PLAY) {
-                // Switch Skills
-                const now = Date.now();
-                if (now - lastSkillSwitchTime > 150) {
-                    if(code === "ArrowLeft") {
-                        player.activeSkillIndex = (player.activeSkillIndex - 1 + SKILLS.length) % SKILLS.length;
-                        lastSkillSwitchTime = now;
-                        updateSkillsHUD();
-                    }
-                    if(code === "ArrowRight") {
-                        player.activeSkillIndex = (player.activeSkillIndex + 1) % SKILLS.length;
-                        lastSkillSwitchTime = now;
-                        updateSkillsHUD();
-                    }
+        // ── 4. Pocket detection ──
+        for (const b of balls) {
+            if (!b.active || b.falling) continue;
+            for (const p of pockets) {
+                const dx = b.px - p[0], dz = b.pz - p[1];
+                if (dx*dx + dz*dz < P_DROP*P_DROP) {
+                    b.falling = true;
+                    b.vy = 0;
+                    // Gentle pull into pocket without zeroing current velocity
+                    b.vx += (p[0] - b.px) * 15;
+                    b.vz += (p[1] - b.pz) * 15;
+                    break;
                 }
             }
         }
+    }
+}
 
-        function spawnSlimes() {
-            // Spawn multiple slimes based on generation
-            let count = Math.min(5, 1 + Math.floor(slimeGeneration / 3));
-            for(let i=0; i<count; i++) slimes.push(new Slime(slimeGeneration));
+function pocket(b) {
+    b.active = false;
+    scene.remove(b.mesh);
+
+    if (b.num === 0) {
+        showMsg('SCRATCH!', '#f44336');
+        setTimeout(() => {
+            b.px = 0; b.py = R; b.pz = TL/4;
+            b.vx = b.vz = b.ox = b.oy = b.oz = 0;
+            b.vy = 0; b.falling = false;
+            b.mesh.scale.setScalar(1);
+            scene.add(b.mesh);
+            b.active = true;
+        }, 1200);
+        return;
+    }
+
+    showMsg(`${b.num} POCKETED!`, '#4caf50');
+    if (b.num === target) {
+        let next = 10;
+        for (const x of balls) if (x.active && x.num > 0 && x.num < next) next = x.num;
+        target = next;
+        if (target < 10) hudTarget.innerText = target;
+    }
+    if (b.num === 9) {
+        setTimeout(() => {
+            playing = false;
+            ui.classList.add('hidden');
+            document.getElementById('end-screen').classList.remove('hidden');
+        }, 1100);
+    }
+}
+
+function showMsg(txt, color = '#fff') {
+    msgEl.innerText = txt; msgEl.style.color = color;
+    msgEl.style.opacity = '1';
+    setTimeout(() => { msgEl.style.opacity = '0'; }, 1400);
+}
+
+// ─────────────────────────────────────────────────────────────
+//  SHOT EXECUTION
+//  Correct cue-ball impulse: Δv = J/m,  Δω = (r×J)/I
+// ─────────────────────────────────────────────────────────────
+function executeShot(power) {
+    // Map power 0-100 → speed 20-260 cm/s
+    const speed = 20 + (power / 100) * 240;
+
+    const dirX = -Math.sin(aimAngle);
+    const dirZ = -Math.cos(aimAngle);
+
+    // Strike offset (from spin UI)
+    const mo = R * 0.72;        // max radial offset
+    const rx2 = dirZ, rz2 = -dirX; // right vector perp to aim
+    const offX = rx2 * spinX * mo;
+    const offY = spinY * mo;
+    const offZ = rz2 * spinX * mo;
+
+    // Point of cue contact relative to ball center
+    // Cue approaches from behind, so contact point is in -dir direction:
+    const rcx = offX - dirX * R;
+    const rcy = offY;
+    const rcz = offZ - dirZ * R;
+
+    // Impulse per unit mass (= Δv directly since we work in speed space)
+    const Jx = dirX * speed * MASS;  // actual impulse (kg·cm/s)
+    const Jz = dirZ * speed * MASS;
+
+    // Linear velocity
+    cueBall.vx = dirX * speed;
+    cueBall.vz = dirZ * speed;
+
+    // Angular velocity from torque: τ = rc × J,  Δω = τ/I
+    // τ_x = rcy*Jz - rcz*Jy  = rcy*Jz  (Jy=0)
+    // τ_y = rcz*Jx - rcx*Jz
+    // τ_z = rcx*Jy - rcy*Jx  = -rcy*Jx
+    cueBall.ox = (rcy * Jz) / I_BALL;
+    cueBall.oy = (rcz * Jx - rcx * Jz) / I_BALL;
+    cueBall.oz = (-rcy * Jx) / I_BALL;
+
+    cueMesh.visible = false;
+    moving = true;
+    firstHit = null;
+}
+
+// ─────────────────────────────────────────────────────────────
+//  INPUT
+// ─────────────────────────────────────────────────────────────
+// Spin UI
+let spinDragging = false;
+spinUIEl.addEventListener('mousedown', e => { spinDragging = true; moveSpin(e); });
+window.addEventListener('mousemove', e => { if (spinDragging) moveSpin(e); });
+window.addEventListener('mouseup', () => { spinDragging = false; });
+
+function moveSpin(e) {
+    if (!playing || moving) return;
+    const rect = spinUIEl.getBoundingClientRect();
+    let x = e.clientX - rect.left - rect.width/2;
+    let y = e.clientY - rect.top  - rect.height/2;
+    const maxR = rect.width/2 - 10;
+    const d = Math.sqrt(x*x + y*y);
+    if (d > maxR) { x *= maxR/d; y *= maxR/d; }
+    spinDotEl.style.left = (x + rect.width/2)  + 'px';
+    spinDotEl.style.top  = (y + rect.height/2) + 'px';
+    spinX =  x / maxR;
+    spinY = -y / maxR;
+}
+
+// Aim drag
+window.addEventListener('mousedown', e => {
+    if (!playing || moving || e.target === spinUIEl) return;
+    if (e.button === 0) { dragging = true; dragX = e.clientX; dragY = e.clientY; }
+});
+window.addEventListener('mousemove', e => {
+    if (!playing || moving || !dragging) return;
+    aimAngle -= (e.clientX - dragX) * 0.009;
+    dragX = e.clientX; dragY = e.clientY;
+});
+window.addEventListener('mouseup', e => { if (e.button === 0) dragging = false; });
+
+// Touch aim
+window.addEventListener('touchstart', e => {
+    if (!playing || moving) return;
+    dragging = true; dragX = e.touches[0].clientX; dragY = e.touches[0].clientY;
+}, { passive: false });
+window.addEventListener('touchmove', e => {
+    if (!dragging) return;
+    aimAngle -= (e.touches[0].clientX - dragX) * 0.009;
+    dragX = e.touches[0].clientX; dragY = e.touches[0].clientY;
+}, { passive: false });
+window.addEventListener('touchend', () => { dragging = false; });
+
+// Spacebar shot
+window.addEventListener('keydown', e => {
+    if (!playing) return;
+    if (e.key === 'c' || e.key === 'C') toggleCamera();
+    if (e.code === 'Space' && !moving && !charging && !striking) {
+        charging = true; powerWrap.style.opacity = '1';
+    }
+});
+window.addEventListener('keyup', e => {
+    if (e.code === 'Space' && charging) {
+        charging = false; powerWrap.style.opacity = '0';
+        powerFill.style.height = '0%';
+        striking = true; strikeTimer = 0;
+    }
+});
+
+function toggleCamera() { cameraMode = cameraMode === 'fps' ? 'top' : 'fps'; }
+window.toggleCamera = toggleCamera;
+
+// ─────────────────────────────────────────────────────────────
+//  AIM GUIDE LINES
+// ─────────────────────────────────────────────────────────────
+function setLine(line, sx, sy, sz, ex, ey, ez) {
+    line.geometry.setFromPoints([
+        new THREE.Vector3(sx, sy, sz),
+        new THREE.Vector3(ex, ey, ez)
+    ]);
+}
+
+function updateGuides() {
+    const show = !moving && cueBall && cueBall.active && !striking;
+    if (!show) {
+        ghostMesh.visible = lineCue.visible = lineTarget.visible = lineDeflect.visible = false;
+        return;
+    }
+    const cx = cueBall.px, cy = R, cz = cueBall.pz;
+    const dx = -Math.sin(aimAngle), dz = -Math.cos(aimAngle);
+
+    // Ray-sphere intersection for each ball
+    let bestT = Infinity, hitBall = null;
+    for (const b of balls) {
+        if (!b.active || b.num === 0 || b.falling) continue;
+        const ox = b.px - cx, oz = b.pz - cz;
+        const proj = ox*dx + oz*dz;
+        if (proj < 0) continue;
+        const perp2 = (ox*ox + oz*oz) - proj*proj;
+        const D2 = (2*R)*(2*R);
+        if (perp2 >= D2) continue;
+        const t = proj - Math.sqrt(D2 - perp2);
+        if (t > 0.01 && t < bestT) { bestT = t; hitBall = b; }
+    }
+
+    if (hitBall) {
+        const hx = cx + dx*bestT, hz = cz + dz*bestT;
+        ghostMesh.position.set(hx, R, hz); ghostMesh.visible = true;
+        setLine(lineCue, cx, R, cz, hx, R, hz); lineCue.visible = true;
+
+        const nx2 = (hitBall.px - hx) / (2*R), nz2 = (hitBall.pz - hz) / (2*R);
+        setLine(lineTarget, hitBall.px, R, hitBall.pz,
+                hitBall.px + nx2*35, R, hitBall.pz + nz2*35); lineTarget.visible = true;
+
+        const td = dx - nx2*(dx*nx2+dz*nz2), tz2 = dz - nz2*(dx*nx2+dz*nz2);
+        const tlen = Math.sqrt(td*td+tz2*tz2);
+        if (tlen > 0.01) {
+            setLine(lineDeflect, hx, R, hz, hx+td/tlen*30, R, hz+tz2/tlen*30);
+            lineDeflect.visible = true;
+        }
+    } else {
+        ghostMesh.visible = lineTarget.visible = lineDeflect.visible = false;
+        // Trace to cushion
+        const hw = TW/2 - R, hl = TL/2 - R;
+        let t = 1000;
+        if (Math.abs(dx) > 1e-6) t = Math.min(t, dx > 0 ? (hw-cx)/dx : (-hw-cx)/dx);
+        if (Math.abs(dz) > 1e-6) t = Math.min(t, dz > 0 ? (hl-cz)/dz : (-hl-cz)/dz);
+        setLine(lineCue, cx, R, cz, cx+dx*t, R, cz+dz*t); lineCue.visible = true;
+    }
+}
+
+// ─────────────────────────────────────────────────────────────
+//  GAME LOOP
+// ─────────────────────────────────────────────────────────────
+function startGame() {
+    document.getElementById('start-screen').classList.add('hidden');
+    document.getElementById('end-screen').classList.add('hidden');
+    ui.classList.remove('hidden');
+
+    // Clear scene (keep lights)
+    const keep = [aLight, sLight];
+    while (scene.children.length > 0) scene.remove(scene.children[0]);
+    keep.forEach(l => scene.add(l));
+
+    buildTable();
+    rack9Ball();
+    makeCue();
+    makeGuideLines();
+
+    target = 1; hudTarget.innerText = '1';
+    playing = true; moving = false;
+    requestAnimationFrame(loop);
+}
+window.startGame = startGame;
+
+let allStopped = false;
+function loop() {
+    if (!playing) return;
+    requestAnimationFrame(loop);
+
+    if (moving || balls.some(b => b.active && (b.falling || Math.abs(b.vx) > 0.5 || Math.abs(b.vz) > 0.5))) {
+        physicsTick();
+    }
+
+    // Sync meshes
+    let anyMoving = false;
+    for (const b of balls) {
+        if (!b.active) continue;
+        b.mesh.position.set(b.px, b.py, b.pz);
+        if (b.falling && b.py < -35) { pocket(b); continue; }
+        if (b.falling) {
+            b.mesh.scale.setScalar(Math.max(0.05, (b.py + 35) / (R + 35)));
+        }
+        // Rotate mesh based on omega
+        const ospd = Math.sqrt(b.ox*b.ox + b.oy*b.oy + b.oz*b.oz);
+        if (ospd > 0.01) {
+            b.mesh.rotateOnWorldAxis(
+                new THREE.Vector3(b.ox/ospd, b.oy/ospd, b.oz/ospd), ospd / 60
+            );
+        }
+        if (b.active && (Math.abs(b.vx) > 0.5 || Math.abs(b.vz) > 0.5)) anyMoving = true;
+    }
+
+    // Turn end detection
+    if (moving && !anyMoving) {
+        moving = false;
+        cueMesh.visible = true;
+
+        // Foul check
+        if (firstHit === null) {
+            showMsg('FOUL: NO BALL HIT', '#ff1744');
+            setTimeout(() => foulResetCue(), 1200);
+        } else if (firstHit !== target && firstHit !== 9) {
+            showMsg(`FOUL: HIT ${firstHit} FIRST (target ${target})`, '#ff1744');
+            setTimeout(() => foulResetCue(), 1200);
+        }
+        firstHit = null;
+    }
+
+    // Power charge
+    if (charging) {
+        cuepower = Math.min(100, cuepower + 1.5);
+        powerFill.style.height = cuepower + '%';
+    }
+
+    // Cue strike animation
+    if (striking) {
+        strikeTimer += 0.15;
+        if (strikeTimer >= 1.0) {
+            striking = false;
+            executeShot(cuepower);
+            cuepower = 0;
+        }
+    }
+
+    updateGuides();
+
+    // Camera & cue positioning
+    if (cueBall && cueBall.active) {
+        const cx = cueBall.px, cy = R, cz = cueBall.pz;
+        let pullback = 2;
+        if (charging)  pullback = 2 + (cuepower / 100) * 16;
+        if (striking)  pullback = 2 + ((1 - strikeTimer) * (cuepower / 100) * 16);
+
+        if (cameraMode === 'fps') {
+            camera.position.set(cx + Math.sin(aimAngle)*35, cy + 18, cz + Math.cos(aimAngle)*35);
+            camera.lookAt(cx, cy, cz);
+        } else {
+            camera.position.set(0, 260, 0);
+            camera.lookAt(0, 0, 0);
         }
 
-        function startGame() {
-            startScreen.classList.add("hidden");
-            gameoverScreen.classList.add("hidden");
-            playHud.classList.remove("hidden");
-            skillsHud.classList.remove("hidden");
-            
-            player = new Player();
-            slimes = [];
-            entities = [];
-            effects = [];
-            slimeGeneration = 1;
-            timeSlowTimer = 0;
-            spawnSlimes();
-            
-            updateHUD();
-            updateSkillsHUD();
-            gameState = STATE_PLAY;
-            loop(); // Restart loop if stopped
+        if (cueMesh && !moving) {
+            cueMesh.visible = true;
+            cueMesh.position.set(
+                cx + Math.sin(aimAngle) * pullback,
+                cy + 0.5,
+                cz + Math.cos(aimAngle) * pullback
+            );
+            cueMesh.lookAt(cx, cy, cz);
+            cueMesh.rotateX(-Math.PI/2);
         }
+    }
 
-        function endGame() {
-            gameState = STATE_GAMEOVER;
-            saveRanking(slimeGeneration, player.xp + (player.level-1)*10);
-            document.getElementById("final-score").innerText = `到達した世代: 第${slimeGeneration}世代`;
-            renderRankings("gameover-ranking-list");
-            
-            playHud.classList.add("hidden");
-            skillsHud.classList.add("hidden");
-            gameoverScreen.classList.remove("hidden");
-        }
+    renderer.render(scene, camera);
+}
 
-        function showStartScreen() {
-            gameoverScreen.classList.add("hidden");
-            startScreen.classList.remove("hidden");
-            renderRankings("ranking-list");
-            gameState = STATE_START;
-            
-            // Draw background
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-        }
+function foulResetCue() {
+    cueBall.px = 0; cueBall.py = R; cueBall.pz = TL/4;
+    cueBall.vx = cueBall.vz = cueBall.ox = cueBall.oy = cueBall.oz = 0;
+    cueBall.vy = 0; cueBall.falling = false;
+    if (!cueBall.active) { scene.add(cueBall.mesh); cueBall.active = true; }
+    cueBall.mesh.scale.setScalar(1);
+}
 
-        function updateHUD() {
-            uiStats.innerText = `Lv: ${player.level} | HP: ${player.hp}/${player.maxHp} | XP: ${player.xp}/${player.xpNext} | 会心率: ${Math.floor(player.critRate*100)}%`;
-            uiWave.innerText = `スライム世代: ${slimeGeneration}`;
-        }
-
-        function updateSkillsHUD() {
-            skillsHud.innerHTML = "";
-            SKILLS.forEach((sk, i) => {
-                const div = document.createElement("div");
-                div.className = "skill-slot" + (i === player.activeSkillIndex ? " active" : "");
-                
-                const cdBar = document.createElement("div");
-                cdBar.className = "skill-cooldown";
-                let pct = player ? (player.skillCooldowns[i] / (sk.maxCd * player.cdReduction)) * 100 : 0;
-                cdBar.style.height = `${pct}%`;
-                
-                div.innerText = sk.name;
-                div.appendChild(cdBar);
-                skillsHud.appendChild(div);
-            });
-        }
-
-        // ---------------- MAIN LOOP ----------------
-        let animationId;
-        function loop() {
-            if(gameState === STATE_START || gameState === STATE_GAMEOVER) return; // loop stopped
-            
-            animationId = requestAnimationFrame(loop);
-            
-            if(gameState === STATE_LEVELUP) return; // Pause game
-
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            frameCount++;
-
-            // Update Player
-            player.update();
-            if(timeSlowTimer > 0) timeSlowTimer--;
-            
-            // Update Slimes
-            let activeSlimes = [];
-            slimes.forEach(s => {
-                s.update(player);
-                if(s.hp > 0) activeSlimes.push(s);
-                else {
-                    player.gainXP(10 + Math.floor(slimeGeneration * 1.5));
-                }
-            });
-            slimes = activeSlimes;
-
-            // Next Wave
-            if(slimes.length === 0) {
-                slimeGeneration++;
-                updateHUD();
-                spawnSlimes();
-            }
-
-            // Update Entities (Projectiles etc)
-            entities.forEach(e => e.update());
-            entities = entities.filter(e => e.life > 0);
-
-            // Update Effects
-            effects.forEach(e => e.update());
-            effects = effects.filter(e => e.life > 0);
-
-            if(frameCount % 10 === 0) updateSkillsHUD(); // Update CD bars
-
-            // Draw
-            slimes.forEach(s => s.draw(ctx));
-            player.draw(ctx);
-            entities.forEach(e => e.draw(ctx));
-            effects.forEach(e => e.draw(ctx));
-        }
-
-        // Init
-        renderRankings("ranking-list");
-        ctx.fillStyle = "#222";
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    </script>
+window.addEventListener('resize', () => {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+});
+</script>
 </body>
 </html>
